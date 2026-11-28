@@ -90,9 +90,9 @@ if __name__ == "__main__":
 **Salida:**
 
 ```text
-1 proceso(s): 33860 primos en 1.62 s  (aceleración 1.00x)
-2 proceso(s): 33860 primos en 0.97 s  (aceleración 1.67x)
-4 proceso(s): 33860 primos en 0.68 s  (aceleración 2.37x)
+1 proceso(s): 33860 primos en 1.63 s  (aceleración 1.00x)
+2 proceso(s): 33860 primos en 0.97 s  (aceleración 1.69x)
+4 proceso(s): 33860 primos en 0.70 s  (aceleración 2.33x)
 ```
 
 Con 4 procesos la aceleración **no es 4**. Hay tres razones: parte del trabajo es secuencial (repartir y sumar), **crear procesos cuesta tiempo** y los trozos **no están equilibrados** (los números grandes tardan más en comprobarse, así que el último trozo tarda más que el primero). Es la ley de Amdahl en la práctica.

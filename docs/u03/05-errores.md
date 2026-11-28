@@ -50,8 +50,8 @@ public class Main {
 **Salida:**
 
 ```text
-Mal:  PID: Process[pid=3576, exitValue=0]
-Bien: PID: 3576
+Mal:  PID: Process[pid=20140, exitValue=0]
+Bien: PID: 20140
 ```
 
 

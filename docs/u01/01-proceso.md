@@ -37,8 +37,8 @@ print("Tras terminate: ¿sigue en ejecución?", hijo.poll() is None, "| código 
 **Salida:**
 
 ```text
-Mi PID: 5588
-PID del hijo: 33952 | ¿sigue en ejecución? True
+Mi PID: 32424
+PID del hijo: 14904 | ¿sigue en ejecución? True
 Tras terminate: ¿sigue en ejecución? False | código de salida: 1
 ```
 
