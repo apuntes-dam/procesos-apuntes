@@ -739,6 +739,351 @@ El hilo añadió su texto a la **misma** lista que ve el programa principal. El 
 !!! note "¿Procesos o hilos?"
     Se usan **procesos** cuando se quiere **aislamiento** (que un fallo no tumbe al resto) o ejecutar **otro programa**. Se usan **hilos** cuando se quiere hacer varias cosas **dentro del mismo programa** compartiendo datos con rapidez; pero entonces hay que **sincronizar** los accesos, como se vio en la [sección crítica](03-planificador.md). Cambiar de un hilo a otro del mismo proceso también es más barato, porque no hay que cambiar de memoria.
 
+### Crear y lanzar un hilo
+
+Crear un objeto `Thread` **no** lanza nada todavía: lo que lo lanza es llamar a `start()` (`Start()` en C#). Hasta entonces, el código que se le ha dado —una función, un método o una lambda— no se ha ejecutado en ningún hilo nuevo.
+
+| | Java / Kotlin | Python | C# |
+|---|---|---|---|
+| **Crear** | `new Thread(() -> ...)` / `Thread { ... }` | `threading.Thread(target=fn)` | `new Thread(fn)` |
+| **Lanzar** | `hilo.start()` | `hilo.start()` | `hilo.Start()` |
+| **Esperar a que termine** | `hilo.join()` | `hilo.join()` | `hilo.Join()` |
+
+`join()` bloquea el hilo que lo llama (normalmente el principal) hasta que el hilo termina; sin él, el programa puede seguir —o incluso acabar— sin esperar a que el hilo haya hecho su trabajo.
+
+!!! warning "Crear el Thread no es lo mismo que lanzarlo"
+    Un error típico al empezar con hilos es llamar directamente al método o función que se quería ejecutar «en un hilo», en vez de pasárselo a un `Thread` y llamar a `start()`. Esa llamada directa **funciona**, no da ningún error, pero no crea ningún hilo: se ejecuta en el mismo hilo que hace la llamada. (En Java, Kotlin y Python, además, el propio objeto `Thread` tiene un método `run()` con esa misma trampa: llamarlo a él en vez de a `start()` tampoco lanza un hilo nuevo; C# no tiene ese método, solo `Start()`.)
+
+Esta demostración lo comprueba comparando, dentro de la tarea, si el hilo que la ejecuta es el mismo que el principal:
+
+<div class="pg" data-pg="hilo-basico" markdown="1">
+
+<div class="pg-panel" data-lang="java" data-forma="funcion" markdown="1">
+
+<p class="pg-cab">Java · como función</p>
+
+```java
+public class Main {
+    static Thread principal;
+
+    static void tarea() {
+        System.out.println("   ¿mismo hilo que el principal? " + (Thread.currentThread() == principal));
+    }
+
+    public static void main(String[] args) throws InterruptedException {
+        principal = Thread.currentThread();
+
+        System.out.println("Llamada directa:");
+        tarea();                                    // ← no lanza un hilo nuevo: se ejecuta aquí mismo
+
+        System.out.println("Con start():");
+        Thread hilo = new Thread(Main::tarea);
+        hilo.start();                               // ← aquí sí nace un hilo nuevo
+        hilo.join();                                // esperamos a que termine
+        System.out.println("El hilo ha terminado");
+    }
+}
+```
+
+**Salida:**
+
+```text
+Llamada directa:
+   ¿mismo hilo que el principal? true
+Con start():
+   ¿mismo hilo que el principal? false
+El hilo ha terminado
+```
+
+</div>
+
+<div class="pg-panel" data-lang="java" data-forma="clase" markdown="1">
+
+<p class="pg-cab">Java · como clase</p>
+
+```java
+public class Demo {
+    private Thread principal;
+
+    void tarea() {
+        System.out.println("   ¿mismo hilo que el principal? " + (Thread.currentThread() == principal));
+    }
+
+    void ejecutar() throws InterruptedException {
+        principal = Thread.currentThread();
+
+        System.out.println("Llamada directa:");
+        tarea();                                    // ← no lanza un hilo nuevo: se ejecuta aquí mismo
+
+        System.out.println("Con start():");
+        Thread hilo = new Thread(this::tarea);
+        hilo.start();                               // ← aquí sí nace un hilo nuevo
+        hilo.join();                                // esperamos a que termine
+        System.out.println("El hilo ha terminado");
+    }
+
+    public static void main(String[] args) throws InterruptedException {
+        new Demo().ejecutar();
+    }
+}
+```
+
+**Salida:**
+
+```text
+Llamada directa:
+   ¿mismo hilo que el principal? true
+Con start():
+   ¿mismo hilo que el principal? false
+El hilo ha terminado
+```
+
+</div>
+
+<div class="pg-panel" data-lang="kotlin" data-forma="funcion" markdown="1">
+
+<p class="pg-cab">Kotlin · como función</p>
+
+```kotlin
+lateinit var principal: Thread
+
+fun tarea() {
+    println("   ¿mismo hilo que el principal? ${Thread.currentThread() === principal}")
+}
+
+fun main() {
+    principal = Thread.currentThread()
+
+    println("Llamada directa:")
+    tarea()                                         // ← no lanza un hilo nuevo: se ejecuta aquí mismo
+
+    println("Con start():")
+    val hilo = Thread(::tarea)
+    hilo.start()                                     // ← aquí sí nace un hilo nuevo
+    hilo.join()                                      // esperamos a que termine
+    println("El hilo ha terminado")
+}
+```
+
+**Salida:**
+
+```text
+Llamada directa:
+   ¿mismo hilo que el principal? true
+Con start():
+   ¿mismo hilo que el principal? false
+El hilo ha terminado
+```
+
+</div>
+
+<div class="pg-panel" data-lang="kotlin" data-forma="clase" markdown="1">
+
+<p class="pg-cab">Kotlin · como clase</p>
+
+```kotlin
+class Demo {
+    lateinit var principal: Thread
+
+    fun tarea() {
+        println("   ¿mismo hilo que el principal? ${Thread.currentThread() === principal}")
+    }
+
+    fun ejecutar() {
+        principal = Thread.currentThread()
+
+        println("Llamada directa:")
+        tarea()                                     // ← no lanza un hilo nuevo: se ejecuta aquí mismo
+
+        println("Con start():")
+        val hilo = Thread(::tarea)
+        hilo.start()                                 // ← aquí sí nace un hilo nuevo
+        hilo.join()                                  // esperamos a que termine
+        println("El hilo ha terminado")
+    }
+}
+
+fun main() {
+    Demo().ejecutar()
+}
+```
+
+**Salida:**
+
+```text
+Llamada directa:
+   ¿mismo hilo que el principal? true
+Con start():
+   ¿mismo hilo que el principal? false
+El hilo ha terminado
+```
+
+</div>
+
+<div class="pg-panel" data-lang="python" data-forma="funcion" markdown="1">
+
+<p class="pg-cab">Python · como función</p>
+
+```python
+import threading
+
+
+def tarea():
+    print("   ¿mismo hilo que el principal?", threading.current_thread() is principal)
+
+
+principal = threading.current_thread()
+
+print("Llamada directa:")
+tarea()                                              # ← no lanza un hilo nuevo: se ejecuta aquí mismo
+
+print("Con start():")
+hilo = threading.Thread(target=tarea)
+hilo.start()                                         # ← aquí sí nace un hilo nuevo
+hilo.join()                                          # esperamos a que termine
+print("El hilo ha terminado")
+```
+
+**Salida:**
+
+```text
+Llamada directa:
+   ¿mismo hilo que el principal? True
+Con start():
+   ¿mismo hilo que el principal? False
+El hilo ha terminado
+```
+
+</div>
+
+<div class="pg-panel" data-lang="python" data-forma="clase" markdown="1">
+
+<p class="pg-cab">Python · como clase</p>
+
+```python
+import threading
+
+
+class Demo:
+    principal = None
+
+    @classmethod
+    def tarea(cls):
+        print("   ¿mismo hilo que el principal?", threading.current_thread() is cls.principal)
+
+    @classmethod
+    def ejecutar(cls):
+        cls.principal = threading.current_thread()
+
+        print("Llamada directa:")
+        cls.tarea()                                  # ← no lanza un hilo nuevo: se ejecuta aquí mismo
+
+        print("Con start():")
+        hilo = threading.Thread(target=cls.tarea)
+        hilo.start()                                 # ← aquí sí nace un hilo nuevo
+        hilo.join()                                  # esperamos a que termine
+        print("El hilo ha terminado")
+
+
+if __name__ == "__main__":
+    Demo.ejecutar()
+```
+
+**Salida:**
+
+```text
+Llamada directa:
+   ¿mismo hilo que el principal? True
+Con start():
+   ¿mismo hilo que el principal? False
+El hilo ha terminado
+```
+
+</div>
+
+<div class="pg-panel" data-lang="csharp" data-forma="funcion" markdown="1">
+
+<p class="pg-cab">C# · como función</p>
+
+```csharp
+Thread principal = Thread.CurrentThread;
+
+void Tarea()
+{
+    Console.WriteLine("   ¿mismo hilo que el principal? " + (Thread.CurrentThread == principal));
+}
+
+Console.WriteLine("Llamada directa:");
+Tarea();                                             // ← no lanza un hilo nuevo: se ejecuta aquí mismo
+
+Console.WriteLine("Con start():");
+var hilo = new Thread(Tarea);
+hilo.Start();                                        // ← aquí sí nace un hilo nuevo
+hilo.Join();                                         // esperamos a que termine
+Console.WriteLine("El hilo ha terminado");
+```
+
+**Salida:**
+
+```text
+Llamada directa:
+   ¿mismo hilo que el principal? True
+Con start():
+   ¿mismo hilo que el principal? False
+El hilo ha terminado
+```
+
+</div>
+
+<div class="pg-panel" data-lang="csharp" data-forma="clase" markdown="1">
+
+<p class="pg-cab">C# · como clase</p>
+
+```csharp
+var demo = new Demo();
+demo.Ejecutar();
+
+class Demo
+{
+    private Thread principal;
+
+    public void Tarea()
+    {
+        Console.WriteLine("   ¿mismo hilo que el principal? " + (Thread.CurrentThread == principal));
+    }
+
+    public void Ejecutar()
+    {
+        principal = Thread.CurrentThread;
+
+        Console.WriteLine("Llamada directa:");
+        Tarea();                                     // ← no lanza un hilo nuevo: se ejecuta aquí mismo
+
+        Console.WriteLine("Con start():");
+        var hilo = new Thread(Tarea);
+        hilo.Start();                                 // ← aquí sí nace un hilo nuevo
+        hilo.Join();                                  // esperamos a que termine
+        Console.WriteLine("El hilo ha terminado");
+    }
+}
+```
+
+**Salida:**
+
+```text
+Llamada directa:
+   ¿mismo hilo que el principal? True
+Con start():
+   ¿mismo hilo que el principal? False
+El hilo ha terminado
+```
+
+</div>
+
+</div>
+
+Con la llamada directa, la tarea se ejecuta en el mismo hilo que llama (`true`); con `start()`, se ejecuta en un hilo **nuevo** (`false`). La diferencia no se nota por ningún fallo: el programa compila y funciona en los dos casos, solo que en el primero no hay paralelismo real, solo la ilusión de haberlo pedido.
+
 ## Cuando dos hilos tocan el mismo dato
 
 En [1.3](03-planificador.md) se vio la **sección crítica** con dos **procesos** compitiendo por el mismo saldo. Entre hilos del mismo proceso el problema es el mismo —**más fácil todavía**, porque comparten memoria directamente, sin pasar por el sistema operativo— y aquí se ve con hilos reales.
