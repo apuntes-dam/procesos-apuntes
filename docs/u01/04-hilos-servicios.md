@@ -1816,7 +1816,7 @@ Ahora solo uno de los dos hilos consigue retirar (el otro ve que ya no hay saldo
 
 ### Una alternativa más ligera: clases atómicas
 
-Cuando el dato compartido es **una sola variable** y la operación es **una sola** (sumar uno, por ejemplo), no hace falta un cerrojo completo: basta una operación que el propio hardware garantiza indivisible. Java y Kotlin tienen `AtomicInteger`; C# tiene `Interlocked`. Cuatro hilos sumando 100 000 veces cada uno, sin ningún cerrojo explícito:
+Incluso sin el patrón "comprobar y actuar" del cajero, un simple incremento ya es peligroso entre hilos: `cuenta++` (o `cuenta += 1`) no es una sola operación, son tres —**leer** el valor, **sumarle** 1 y **escribir** el resultado—, y el planificador puede cambiar de hilo entre cualquiera de esos pasos. Si dos hilos leen el mismo valor antes de que ninguno haya escrito, se pierde uno de los dos incrementos, sin que salte ningún error. Un `synchronized`/`lock` alrededor del incremento lo arregla, pero cuando el dato compartido es **una sola variable** y la operación es **una sola** hay algo más ligero: una operación que el propio hardware garantiza indivisible. Java y Kotlin tienen `AtomicInteger`; C# tiene `Interlocked`. Cuatro hilos sumando 100 000 veces cada uno, sin ningún cerrojo explícito:
 
 <div class="pg" data-pg="carrera-atomica" markdown="1">
 
@@ -2027,7 +2027,7 @@ Esperado 400000, obtenido 400000
 
 </div>
 
-El resultado es siempre el esperado, sin usar `synchronized` ni `lock`: cada `incrementAndGet()`/`Interlocked.Increment` es, para el procesador, un solo paso que no se puede partir a la mitad. No sirve para una sección crítica con varias instrucciones (como la del cajero, que comprueba y retira): para eso hace falta un cerrojo de verdad.
+El resultado es siempre el esperado, sin usar `synchronized` ni `lock`: cada `incrementAndGet()`/`Interlocked.Increment` es, para el procesador, un solo paso que no se puede partir a la mitad —el mismo "leer, sumar, escribir" de arriba, pero sin hueco en medio para que otro hilo se cuele—. No sirve para una sección crítica con varias instrucciones (como la del cajero, que comprueba y retira): para eso hace falta un cerrojo de verdad.
 
 !!! info "Python no tiene una clase atómica"
     La biblioteca estándar de Python no trae un equivalente a `AtomicInteger`. Para proteger un dato compartido, aunque sea una sola variable, se usa `threading.Lock` igual que en el ejemplo de arriba.
